@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mô Hình 3D Mạch Điện Sân Trước - 2 Công Tắc 3 Cực</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            display: block;
+            cursor: grab;
+        }
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+        .btn-control {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-control:active {
+            transform: scale(0.96);
+        }
+        /* Custom scrollbar for small screens */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="text-slate-100">
+
+    <!-- 3D Viewport Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Header Title -->
+    <div class="fixed top-4 left-4 right-4 md:right-auto z-10 pointer-events-none flex flex-col gap-1">
+        <div class="glass-panel px-4 py-3 rounded-2xl shadow-2xl pointer-events-auto inline-block max-w-md">
+            <div class="flex items-center gap-2.5">
+                <span class="flex h-3 w-3 relative">
+                    <span id="status-ping" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span id="status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+                </span>
+                <h1 class="text-base md:text-lg font-bold tracking-tight text-white">Mô Hình Mạch Điện Sân Trước 3D</h1>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Bấm trực tiếp vào <span class="text-amber-400 font-medium">Aptomat</span> hoặc <span class="text-amber-400 font-medium">Công tắc 3 cực</span> trên mô hình 3D (hoặc nút điều khiển) để vận hành.</p>
+        </div>
+    </div>
+
+    <!-- Camera Presets Bar (Bottom Center) -->
+    <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-10 w-max max-w-[95vw]">
+        <div class="glass-panel p-1.5 rounded-2xl shadow-2xl flex items-center gap-1 overflow-x-auto">
+            <button onclick="setCameraPreset('overview')" id="cam-overview" class="cam-btn active bg-blue-600 text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+                Tổng quan
+            </button>
+            <button onclick="setCameraPreset('indoor')" id="cam-indoor" class="cam-btn hover:bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                Trong nhà
+            </button>
+            <button onclick="setCameraPreset('outdoor')" id="cam-outdoor" class="cam-btn hover:bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                Sân trước
+            </button>
+            <button onclick="setCameraPreset('top')" id="cam-top" class="cam-btn hover:bg-slate-800 text-slate-300 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                Sơ đồ thẳng
+            </button>
+        </div>
+    </div>
+
+    <!-- Toggle Panel Button for Mobile -->
+    <button id="toggle-sidebar-btn" onclick="toggleSidebar()" class="fixed top-4 right-4 z-20 md:hidden glass-panel p-3 rounded-2xl text-white shadow-lg">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+    </button>
+
+    <!-- Right Control & Status Panel -->
+    <div id="control-sidebar" class="fixed top-20 md:top-4 right-4 z-10 w-80 max-w-[calc(100vw-2rem)] glass-panel rounded-2xl p-4 shadow-2xl transition-transform duration-300 translate-x-[120%] md:translate-x-0 max-h-[calc(100vh-7rem)] overflow-y-auto">
+        
+        <!-- Circuit Status Banner -->
+        <div id="lamp-status-card" class="rounded-xl p-3 mb-4 border transition-all duration-300 bg-amber-500/15 border-amber-500/40">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Trạng thái Đèn Sân Trước</div>
+                    <div id="lamp-status-text" class="text-lg font-bold text-amber-400 flex items-center gap-2 mt-0.5">
+                        <span>ĐANG SÁNG (ON)</span>
+                    </div>
+                </div>
+                <div id="lamp-icon-bg" class="w-10 h-10 rounded-xl bg-amber-400/20 flex items-center justify-center text-amber-300 shadow-inner">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.476.859h4.002z"/></svg>
+                </div>
+            </div>
+            <p id="circuit-explanation" class="text-xs text-slate-300 mt-2 leading-relaxed">
+                Mạch kín: Pha L → Aptomat → CT1 (COM-1) → Dây vàng → CT2 (1-COM) → Đèn → Trung tính N.
+            </p>
+        </div>
+
+        <!-- Interactive Switches Controls -->
+        <div class="space-y-2.5 mb-4">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">Điều khiển thiết bị</div>
+            
+            <!-- MCB Control -->
+            <button onclick="toggleMCB()" class="btn-control w-full flex items-center justify-between p-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80">
+                <div class="flex items-center gap-2.5 text-left">
+                    <div class="w-8 h-8 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center font-bold text-xs">MCB</div>
+                    <div>
+                        <div class="text-sm font-semibold text-white">Aptomat Tổng (1P)</div>
+                        <div class="text-[11px] text-slate-400">Khu vực: Trong nhà</div>
+                    </div>
+                </div>
+                <span id="mcb-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">ĐÓNG (ON)</span>
+            </button>
+
+            <!-- Switch 1 Control -->
+            <button onclick="toggleSwitch(1)" class="btn-control w-full flex items-center justify-between p-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80">
+                <div class="flex items-center gap-2.5 text-left">
+                    <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold text-xs">CT1</div>
+                    <div>
+                        <div class="text-sm font-semibold text-white">Công tắc 3 cực #1</div>
+                        <div class="text-[11px] text-slate-400">Vị trí: Trong nhà</div>
+                    </div>
+                </div>
+                <span id="sw1-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">COM → Cực 1</span>
+            </button>
+
+            <!-- Switch 2 Control -->
+            <button onclick="toggleSwitch(2)" class="btn-control w-full flex items-center justify-between p-3 rounded-xl bg-slate-800/90 hover:bg-slate-800 border border-slate-700/80">
+                <div class="flex items-center gap-2.5 text-left">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs">CT2</div>
+                    <div>
+                        <div class="text-sm font-semibold text-white">Công tắc 3 cực #2</div>
+                        <div class="text-[11px] text-slate-400">Vị trí: Cổng / Sân trước</div>
+                    </div>
+                </div>
+                <span id="sw2-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">COM → Cực 1</span>
+            </button>
+        </div>
+
+        <!-- Options -->
+        <div class="flex items-center justify-between py-2.5 px-3 rounded-xl bg-slate-900/70 border border-slate-800 mb-4">
+            <span class="text-xs font-medium text-slate-300">Hiệu ứng dòng điện chạy</span>
+            <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="flow-toggle" checked onchange="toggleElectronFlow()" class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+            </label>
+        </div>
+
+        <!-- Wire Color Legend -->
+        <div class="border-t border-slate-800 pt-3">
+            <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Chú thích màu dây dẫn</div>
+            <div class="grid grid-cols-1 gap-1.5 text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full bg-red-500 inline-block shadow-sm"></span>
+                    <span class="text-slate-300"><strong class="text-white">Dây pha (L):</strong> Nguồn → MCB → COM (CT1)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full bg-yellow-400 inline-block shadow-sm"></span>
+                    <span class="text-slate-300"><strong class="text-white">Dây liên lạc 1:</strong> Cực 1 (CT1) ↔ Cực 1 (CT2)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full bg-orange-500 inline-block shadow-sm"></span>
+                    <span class="text-slate-300"><strong class="text-white">Dây liên lạc 2:</strong> Cực 2 (CT1) ↔ Cực 2 (CT2)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full bg-purple-400 inline-block shadow-sm"></span>
+                    <span class="text-slate-300"><strong class="text-white">Dây điều khiển đèn:</strong> COM (CT2) → Bóng đèn</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="w-3.5 h-3.5 rounded-full bg-blue-500 inline-block shadow-sm"></span>
+                    <span class="text-slate-300"><strong class="text-white">Dây trung tính (N):</strong> Nguồn → Bóng đèn</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip on 3D Hover -->
+    <div id="hover-tooltip" class="fixed pointer-events-none z-30 hidden px-3 py-1.5 rounded-lg bg-slate-900/95 text-white text-xs font-medium border border-slate-700 shadow-xl backdrop-blur-sm"></div>
+
+    <script>
+        // ==========================================
+        // 1. TRẠNG THÁI MẠCH ĐIỆN (CIRCUIT STATE)
+        // ==========================================
+        const circuitState = {
+            mcbOn: true,       // Aptomat đóng (true) hoặc ngắt (false)
+            sw1Pos: 1,         // Công tắc 3 cực #1: nối COM với cực 1 hoặc cực 2
+            sw2Pos: 1,         // Công tắc 3 cực #2: nối COM với cực 1 hoặc cực 2
+            showFlow: true     // Hiển thị hạt dòng điện chạy
+        };
+
+        // Tính toán xem đèn có sáng không
+        function isLampLit() {
+            return circuitState.mcbOn && (circuitState.sw1Pos === circuitState.sw2Pos);
+        }
+
+        // ==========================================
+        // 2. KHỞI TẠO SCENE, CAMERA, RENDERER THREE.JS
+        // ==========================================
+        let scene, camera, renderer, controls;
+        let raycaster, mouse;
+        const interactiveObjects = []; // Lưu các mesh có thể click
+
+        // Tham chiếu các bộ phận chuyển động 3D
+        let mcbLeverPivot, mcbStatusIndicator;
+        let sw1RockerPivot, sw2RockerPivot;
+        let sw1BladeMesh, sw2BladeMesh; // Thanh đồng tiếp điểm bên trong/trên công tắc trực quan
+        let bulbGlassMat, bulbPointLight, bulbGlowSprite;
+
+        // Các tuyến dây dẫn & hạt dòng điện (electrons)
+        const wireCurves = {};
+        const electronParticles = [];
+
+        // Camera animation target
+        let targetCamPos = new THREE.Vector3(0, 11.5, 11.5);
+        let targetLookAt = new THREE.Vector3(0, 0.5, 0);
+        let isCameraAnimating = false;
+
+        function init() {
+            const container = document.getElementById('canvas-container');
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0f172a);
+            scene.fog = new THREE.FogExp2(0x0f172a, 0.022);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.copy(targetCamPos);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.1;
+            container.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05; // Không cho chui xuống dưới mặt bàn
+            controls.minDistance = 5;
+            controls.maxDistance = 26;
+            controls.target.copy(targetLookAt);
+
+            controls.addEventListener('start', () => {
+                isCameraAnimating = false;
+            });
+
+            // Raycaster cho tương tác chuột & cảm ứng
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Ánh sáng môi trường
+            setupLights();
+
+            // Dựng mặt bàn & Bảng mô hình chia 2 khu vực
+            buildModelBoard();
+
+            // Dựng các thiết bị điện: Aptomat, Công tắc 1, Công tắc 2, Bóng đèn
+            buildMCB(-4.8, 0.4, -2.0);
+            buildThreeWaySwitch(1, -2.2, 0.4, 1.3);
+            buildThreeWaySwitch(2, 2.2, 0.4, 1.3);
+            buildLampAssembly(4.8, 0.4, -1.8);
+
+            // Dựng hệ thống dây dẫn màu sắc & tiếp điểm trực quan
+            buildWiresAndContacts();
+
+            // Khởi tạo hệ thống hạt dòng điện
+            initElectronParticles();
+
+            // Cập nhật trạng thái ban đầu
+            updateCircuitVisuals();
+
+            // Event listeners
+            window.addEventListener('resize', onWindowResize);
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            renderer.domElement.addEventListener('pointermove', onPointerMove);
+
+            // Bắt đầu vòng lặp render
+            animate();
+        }
+
+        function setupLights() {
+            const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight.position.set(6, 14, 8);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 2;
+            dirLight.shadow.camera.far = 30;
+            const d = 10;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            dirLight.shadow.bias = -0.0005;
+            scene.add(dirLight);
+
+            // Đèn chiếu phụ tạo khối
+            const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.35);
+            rimLight.position.set(-8, 6, -8);
+            scene.add(rimLight);
+        }
+
+        // ==========================================
+        // 3. TẠO TEXTURE NHÃN CHỮ CHO BẢNG MÔ HÌNH
+        // ==========================================
+        function createTextTexture(text, subtext, bgColor, textColor, borderColor, width = 512, height = 256) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+
+            // Nền
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, width, height);
+
+            // Viền
+            if (borderColor) {
+                ctx.strokeStyle = borderColor;
+                ctx.lineWidth = 8;
+                ctx.strokeRect(4, 4, width - 8, height - 8);
+            }
+
+            // Chữ chính
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 42px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, width / 2, subtext ? height * 0.38 : height * 0.5);
+
+            // Chữ phụ
+            if (subtext) {
+                ctx.font = '500 24px Inter, sans-serif';
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillText(subtext, width / 2, height * 0.68);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.anisotropy = 4;
+            return texture;
+        }
+
+        // ==========================================
+        // 4. DỰNG BẢNG MÔ HÌNH CHIA 2 KHU VỰC
+        // ==========================================
+        function buildModelBoard() {
+            // Mặt bàn làm việc bên dưới
+            const tableGeo = new THREE.PlaneGeometry(60, 60);
+            const tableMat = new THREE.MeshStandardMaterial({
+                color: 0x0b1120,
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            const table = new THREE.Mesh(tableGeo, tableMat);
+            table.rotation.x = -Math.PI / 2;
+            table.position.y = -0.05;
+            table.receiveShadow = true;
+            scene.add(table);
+
+            // Lưới kỹ thuật mờ trên mặt bàn
+            const gridHelper = new THREE.GridHelper(40, 40, 0x1e293b, 0x1e293b);
+            gridHelper.position.y = -0.04;
+            scene.add(gridHelper);
+
+            // Đế bảng mô hình chính (14 x 8.5)
+            const boardWidth = 14.4;
+            const boardDepth = 8.4;
+            const boardHeight = 0.4;
+
+            const boardGeo = new THREE.BoxGeometry(boardWidth, boardHeight, boardDepth);
+            const boardMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.6,
+                metalness: 0.15
+            });
+            const board = new THREE.Mesh(boardGeo, boardMat);
+            board.position.set(0, boardHeight / 2, 0);
+            board.receiveShadow = true;
+            board.castShadow = true;
+            scene.add(board);
+
+            // Nửa trái: Khu vực TRONG NHÀ (màu nền xám xanh ấm)
+            const indoorMat = new THREE.MeshStandardMaterial({ color: 0x263349, roughness: 0.7 });
+            const indoorZone = new THREE.Mesh(new THREE.BoxGeometry(boardWidth / 2 - 0.15, 0.04, boardDepth - 0.3), indoorMat);
+            indoorZone.position.set(-boardWidth / 4, boardHeight + 0.02, 0);
+            indoorZone.receiveShadow = true;
+            scene.add(indoorZone);
+
+            // Nửa phải: Khu vực SÂN TRƯỚC (màu nền xanh rêu đậm / đá sân)
+            const outdoorMat = new THREE.MeshStandardMaterial({ color: 0x1e3538, roughness: 0.75 });
+            const outdoorZone = new THREE.Mesh(new THREE.BoxGeometry(boardWidth / 2 - 0.15, 0.04, boardDepth - 0.3), outdoorMat);
+            outdoorZone.position.set(boardWidth / 4, boardHeight + 0.02, 0);
+            outdoorZone.receiveShadow = true;
+            scene.add(outdoorZone);
+
+            // Vách ngăn tường mô phỏng ranh giới giữa Trong nhà & Sân trước
+            const wallGeo = new THREE.BoxGeometry(0.18, 1.1, boardDepth - 0.3);
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
+            const wall = new THREE.Mesh(wallGeo, wallMat);
+            wall.position.set(0, boardHeight + 0.55, 0);
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            scene.add(wall);
+
+            // Bảng tên khu vực TRONG NHÀ
+            const indoorLabelTex = createTextTexture('KHU VỰC TRONG NHÀ', 'Aptomat tổng & Công tắc 1', '#1e293b', '#38bdf8', '#38bdf8');
+            const indoorSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.4, 1.1),
+                new THREE.MeshBasicMaterial({ map: indoorLabelTex })
+            );
+            indoorSign.rotation.x = -Math.PI / 2;
+            indoorSign.position.set(-3.6, boardHeight + 0.045, -3.35);
+            scene.add(indoorSign);
+
+            // Bảng tên khu vực SÂN TRƯỚC
+            const outdoorLabelTex = createTextTexture('KHU VỰC SÂN TRƯỚC', 'Công tắc 2 (Cổng) & Đèn sân', '#132a2e', '#34d399', '#34d399');
+            const outdoorSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.4, 1.1),
+                new THREE.MeshBasicMaterial({ map: outdoorLabelTex })
+            );
+            outdoorSign.rotation.x = -Math.PI / 2;
+            outdoorSign.position.set(3.6, boardHeight + 0.045, -3.35);
+            scene.add(outdoorSign);
+
+            // Khối nguồn cấp điện AC 220V (L & N) ở góc trái dưới
+            const sourceBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.8, 0.55, 1.2),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.3 })
+            );
+            sourceBox.position.set(-5.8, boardHeight + 0.275, 2.8);
+            sourceBox.castShadow = true;
+            scene.add(sourceBox);
+
+            const srcTex = createTextTexture('NGUỒN 220V AC', 'L (Pha)   |   N (Trung tính)', '#0f172a', '#f8fafc', '#64748b', 512, 256);
+            const srcLabel = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.7, 0.85),
+                new THREE.MeshBasicMaterial({ map: srcTex })
+            );
+            srcLabel.rotation.x = -Math.PI / 2;
+            srcLabel.position.set(-5.8, boardHeight + 0.56, 2.8);
+            scene.add(srcLabel);
+        }
+
+        // ==========================================
+        // 5. DỰNG APTOMAT (MCB 1P)
+        // ==========================================
+        function buildMCB(x, y, z) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            // Thanh ray DIN
+            const dinRail = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 0.08, 0.6),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.3 })
+            );
+            dinRail.position.y = 0.04;
+            group.add(dinRail);
+
+            // Thân vỏ nhựa trắng của Aptomat
+            const bodyGeo = new THREE.BoxGeometry(1.1, 0.9, 1.8);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.position.y = 0.5;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+
+            // Phần gờ nổi mặt trước MCB
+            const topCap = new THREE.Mesh(
+                new THREE.BoxGeometry(1.12, 0.3, 0.9),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 })
+            );
+            topCap.position.y = 1.05;
+            topCap.castShadow = true;
+            group.add(topCap);
+
+            // Nhãn MCB C10
+            const mcbTex = createTextTexture('MCB C10', '230V~ 50Hz', '#f1f5f9', '#0f172a', null, 256, 128);
+            const mcbLabel = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.95, 0.42),
+                new THREE.MeshBasicMaterial({ map: mcbTex })
+            );
+            mcbLabel.rotation.x = -Math.PI / 2;
+            mcbLabel.position.set(0, 1.205, -0.22);
+            group.add(mcbLabel);
+
+            // Cửa sổ chỉ thị trạng thái Xanh/Đỏ trên MCB
+            const indMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            mcbStatusIndicator = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.14), indMat);
+            mcbStatusIndicator.rotation.x = -Math.PI / 2;
+            mcbStatusIndicator.position.set(0, 1.205, 0.05);
+            group.add(mcbStatusIndicator);
+
+            // Cần gạt Aptomat (Pivot để xoay đóng/ngắt)
+            mcbLeverPivot = new THREE.Group();
+            mcbLeverPivot.position.set(0, 1.15, 0.28);
+
+            const leverArm = new THREE.Mesh(
+                new THREE.BoxGeometry(0.65, 0.35, 0.16),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3 })
+            );
+            leverArm.position.y = 0.18;
+            leverArm.castShadow = true;
+            mcbLeverPivot.add(leverArm);
+
+            const leverTip = new THREE.Mesh(
+                new THREE.BoxGeometry(0.72, 0.12, 0.24),
+                new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 })
+            );
+            leverTip.position.y = 0.36;
+            mcbLeverPivot.add(leverTip);
+
+            group.add(mcbLeverPivot);
+
+            // Cực đấu dây trên (Vào - L) & dưới (Ra - L')
+            addTerminalScrew(group, 0, 0.55, 0.92, 'IN (L)');
+            addTerminalScrew(group, 0, 0.55, -0.92, 'OUT');
+
+            // Hitbox vô hình lớn để dễ click/tap
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(1.5, 1.6, 2.1),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.y = 0.8;
+            hitBox.userData = { type: 'mcb', name: 'Aptomat Tổng (Bấm để Đóng/Ngắt)' };
+            group.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            scene.add(group);
+        }
+
+        // ==========================================
+        // 6. DỰNG CÔNG TẮC 3 CỰC (2 CHIỀU) TRỰC QUAN
+        // ==========================================
+        function buildThreeWaySwitch(id, x, y, z) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            // Đế nhựa nổi công tắc
+            const baseGeo = new THREE.BoxGeometry(2.1, 0.45, 2.3);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 });
+            const base = new THREE.Mesh(baseGeo, baseMat);
+            base.position.y = 0.225;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            group.add(base);
+
+            // Viền trang trí mặt công tắc
+            const frameGeo = new THREE.BoxGeometry(1.9, 0.15, 2.1);
+            const frameMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 });
+            const frame = new THREE.Mesh(frameGeo, frameMat);
+            frame.position.y = 0.5;
+            group.add(frame);
+
+            // Nhãn tên công tắc
+            const title = id === 1 ? 'CÔNG TẮC 3 CỰC #1' : 'CÔNG TẮC 3 CỰC #2';
+            const sub = id === 1 ? 'Trong nhà (COM ↔ 1 / 2)' : 'Sân trước (COM ↔ 1 / 2)';
+            const swTex = createTextTexture(title, sub, '#f8fafc', '#0f172a', null, 512, 160);
+            const swLabel = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.8, 0.55),
+                new THREE.MeshBasicMaterial({ map: swTex })
+            );
+            swLabel.rotation.x = -Math.PI / 2;
+            swLabel.position.set(0, 0.58, -0.72);
+            group.add(swLabel);
+
+            // Phím bấm bập bênh (Rocker) bên trái
+            const rockerPivot = new THREE.Group();
+            rockerPivot.position.set(-0.42, 0.62, 0.25);
+
+            const rockerGeo = new THREE.BoxGeometry(0.75, 0.16, 1.15);
+            const rockerMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+            const rockerMesh = new THREE.Mesh(rockerGeo, rockerMat);
+            rockerMesh.castShadow = true;
+            rockerPivot.add(rockerMesh);
+
+            // Vạch chỉ thị trên phím bấm
+            const stripe = new THREE.Mesh(
+                new THREE.BoxGeometry(0.35, 0.03, 0.08),
+                new THREE.MeshBasicMaterial({ color: 0x2563eb })
+            );
+            stripe.position.set(0, 0.085, -0.35);
+            rockerPivot.add(stripe);
+
+            group.add(rockerPivot);
+
+            // Sơ đồ tiếp điểm minh họa trực quan ngay trên mặt công tắc (bên phải phím bấm)
+            // Cực COM (giữa), Cực 1 (trên), Cực 2 (dưới)
+            const comNode = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.09, 0.09, 0.08, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.2 })
+            );
+            comNode.position.set(0.22, 0.6, 0.25);
+            group.add(comNode);
+
+            const term1Node = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.08, 0.08, 16),
+                new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.7, roughness: 0.2 })
+            );
+            term1Node.position.set(0.68, 0.6, -0.05);
+            group.add(term1Node);
+
+            const term2Node = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.08, 0.08, 16),
+                new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.7, roughness: 0.2 })
+            );
+            term2Node.position.set(0.68, 0.6, 0.55);
+            group.add(term2Node);
+
+            // Thanh đồng chuyển mạch xoay từ COM tới Cực 1 hoặc Cực 2
+            const bladePivot = new THREE.Group();
+            bladePivot.position.set(0.22, 0.63, 0.25);
+            const bladeMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.56, 0.04, 0.07),
+                new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.8, roughness: 0.2 })
+            );
+            bladeMesh.position.set(0.26, 0, 0);
+            bladePivot.add(bladeMesh);
+            group.add(bladePivot);
+
+            // 3 Ốc đấu dây thực tế ở cạnh công tắc
+            // COM ở cạnh trái, Cực 1 & Cực 2 ở cạnh phải
+            addTerminalScrew(group, -1.06, 0.25, 0.25, 'COM');
+            addTerminalScrew(group, 1.06, 0.25, -0.15, '1');
+            addTerminalScrew(group, 1.06, 0.25, 0.65, '2');
+
+            // Hitbox tương tác
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(2.3, 1.1, 2.5),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.y = 0.55;
+            hitBox.userData = {
+                type: 'switch',
+                id: id,
+                name: `Công tắc 3 cực #${id} (Bấm để đảo mạch)`
+            };
+            group.add(hitBox);
+            interactiveObjects.push(hitBox);
+
+            if (id === 1) {
+                sw1RockerPivot = rockerPivot;
+                sw1BladeMesh = bladePivot;
+            } else {
+                sw2RockerPivot = rockerPivot;
+                sw2BladeMesh = bladePivot;
+            }
+
+            scene.add(group);
+        }
+
+        function addTerminalScrew(parent, x, y, z, label) {
+            const block = new THREE.Mesh(
+                new THREE.BoxGeometry(0.22, 0.22, 0.22),
+                new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.25 })
+            );
+            block.position.set(x, y, z);
+            parent.add(block);
+        }
+
+        // ==========================================
+        // 7. DỰNG CỘT ĐÈN & BÓNG ĐÈN LED SÂN TRƯỚC
+        // ==========================================
+        function buildLampAssembly(x, y, z) {
+            const group = new THREE.Group();
+            group.position.set(x, y, z);
+
+            // Đế cột đèn gắn trên bảng mô hình
+            const base = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.65, 0.8, 0.25, 24),
+                new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+            );
+            base.position.y = 0.125;
+            base.castShadow = true;
+            group.add(base);
+
+            // Hộp đấu nối chống nước IP65 dưới chân đèn
+            const jBox = new THREE.Mesh(
+                new THREE.BoxGeometry(0.9, 0.3, 0.7),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.5 })
+            );
+            jBox.position.set(0, 0.15, 0.85);
+            jBox.castShadow = true;
+            group.add(jBox);
+
+            // Thân trụ đèn
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.18, 2.3, 16),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+            );
+            pole.position.y = 1.35;
+            pole.castShadow = true;
+            group.add(pole);
+
+            // Tay vươn ngang
+            const arm = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.09, 0.09, 1.1, 12),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+            );
+            arm.rotation.z = Math.PI / 2;
+            arm.position.set(-0.45, 2.45, 0);
+            arm.castShadow = true;
+            group.add(arm);
+
+            // Chao đèn phản quang
+            const shade = new THREE.Mesh(
+                new THREE.ConeGeometry(0.65, 0.45, 24, 1, true),
+                new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.3, side: THREE.DoubleSide })
+            );
+            shade.position.set(-0.9, 2.25, 0);
+            shade.castShadow = true;
+            group.add(shade);
+
+            // Đui đèn
+            const socket = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.18, 0.22, 0.25, 16),
+                new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 })
+            );
+            socket.position.set(-0.9, 2.32, 0);
+            group.add(socket);
+
+            // Bóng đèn LED Bulb
+            const bulbGeo = new THREE.SphereGeometry(0.36, 24, 24);
+            bulbGeo.scale(1, 1.22, 1);
+            bulbGlassMat = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: 0xfef08a,
+                emissiveIntensity: 1.5,
+                roughness: 0.15,
+                transparent: true,
+                opacity: 0.95
+            });
+            const bulbMesh = new THREE.Mesh(bulbGeo, bulbGlassMat);
+            bulbMesh.position.set(-0.9, 1.92, 0);
+            group.add(bulbMesh);
+
+            // Nguồn sáng thực tế chiếu xuống khu vực sân trước
+            bulbPointLight = new THREE.PointLight(0xfde047, 2.5, 14, 1.5);
+            bulbPointLight.position.set(-0.9, 1.85, 0);
+            bulbPointLight.castShadow = true;
+            bulbPointLight.shadow.bias = -0.002;
+            group.add(bulbPointLight);
+
+            // Quầng sáng hào quang (Glow Sprite) xung quanh bóng đèn
+            const glowCanvas = document.createElement('canvas');
+            glowCanvas.width = 128;
+            glowCanvas.height = 128;
+            const gCtx = glowCanvas.getContext('2d');
+            const grad = gCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
+            grad.addColorStop(0, 'rgba(254, 240, 138, 1)');
+            grad.addColorStop(0.35, 'rgba(250, 204, 21, 0.5)');
+            grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+            gCtx.fillStyle = grad;
+            gCtx.fillRect(0, 0, 128, 128);
+
+            const glowTex = new THREE.CanvasTexture(glowCanvas);
+            const spriteMat = new THREE.SpriteMaterial({
+                map: glowTex,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+            bulbGlowSprite = new THREE.Sprite(spriteMat);
+            bulbGlowSprite.scale.set(3.2, 3.2, 1);
+            bulbGlowSprite.position.set(-0.9, 1.92, 0);
+            group.add(bulbGlowSprite);
+
+            scene.add(group);
+        }
+
+        // ==========================================
+        // 8. HỆ THỐNG DÂY DẪN 3D (TUBE GEOMETRY)
+        // ==========================================
+        function createWire(name, pointsArray, colorHex, radius = 0.055) {
+            const vectors = pointsArray.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+            const curve = new THREE.CatmullRomCurve3(vectors, false, 'catmullrom', 0.15);
+            wireCurves[name] = curve;
+
+            const tubeGeo = new THREE.TubeGeometry(curve, 64, radius, 12, false);
+            const tubeMat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                roughness: 0.35,
+                metalness: 0.1
+            });
+            const mesh = new THREE.Mesh(tubeGeo, tubeMat);
+            mesh.castShadow = true;
+            scene.add(mesh);
+            return curve;
+        }
+
+        function buildWiresAndContacts() {
+            const yBoard = 0.48; // Cao độ dây chạy sát mặt bảng mô hình
+
+            // 1. Dây Pha L1: Từ Nguồn 220V -> Cực vào của Aptomat (MCB)
+            createWire('phaseIn', [
+                [-5.5, 0.65, 2.2],
+                [-5.5, yBoard, 1.2],
+                [-4.8, yBoard, -0.3],
+                [-4.8, 0.95, -1.08]
+            ], 0xef4444); // Đỏ
+
+            // 2. Dây Pha L2: Từ Cực ra của Aptomat (MCB) -> Chân COM của Công tắc 3 cực #1
+            createWire('phaseToSw1', [
+                [-4.8, 0.95, -2.92],
+                [-4.8, yBoard, -3.15],
+                [-3.8, yBoard, -3.15],
+                [-3.8, yBoard, 1.55],
+                [-3.26, 0.65, 1.55]
+            ], 0xef4444); // Đỏ
+
+            // 3. Dây liên lạc 1 (Màu Vàng): Cực 1 của CT1 <-> Cực 1 của CT2 (xuyên qua vách ngăn)
+            createWire('traveler1', [
+                [-1.14, 0.65, 1.15],
+                [-0.6, yBoard, 1.15],
+                [0.0, yBoard, 1.15],
+                [1.8, yBoard, 1.15],
+                [2.6, yBoard, 0.5],
+                [3.26, 0.65, 1.15]
+            ], 0xeab308); // Vàng
+
+            // 4. Dây liên lạc 2 (Màu Cam): Cực 2 của CT1 <-> Cực 2 của CT2 (xuyên qua vách ngăn)
+            createWire('traveler2', [
+                [-1.14, 0.65, 1.95],
+                [-0.6, yBoard, 1.95],
+                [0.0, yBoard, 1.95],
+                [2.4, yBoard, 1.95],
+                [3.26, 0.65, 1.95]
+            ], 0xf97316); // Cam
+
+            // 5. Dây điều khiển lên đèn (Màu Tím): Chân COM của CT2 -> Hộp nối đèn sân trước
+            createWire('sw2ToLamp', [
+                [1.14, 0.65, 1.55],
+                [0.7, yBoard, 1.55],
+                [0.7, yBoard, -0.6],
+                [4.6, yBoard, -0.6],
+                [4.6, 0.55, -0.95]
+            ], 0xc084fc); // Tím sáng
+
+            // 6. Dây Trung tính N (Màu Xanh dương): Từ Nguồn 220V -> chạy thẳng sang hộp nối đèn sân trước
+            createWire('neutral', [
+                [-5.1, 0.65, 2.2],
+                [-5.1, yBoard, 2.9],
+                [0.0, yBoard, 2.9],
+                [5.0, yBoard, 2.9],
+                [5.0, yBoard, -0.4],
+                [5.0, 0.55, -0.95]
+            ], 0x3b82f6); // Xanh dương
+        }
+
+        // ==========================================
+        // 9. HIỆU ỨNG HẠT DÒNG ĐIỆN CHẠY (ELECTRONS)
+        // ==========================================
+        function initElectronParticles() {
+            const particleGeo = new THREE.SphereGeometry(0.085, 10, 10);
+
+            const segments = [
+                { name: 'phaseIn', count: 5, color: 0xfef08a },
+                { name: 'phaseToSw1', count: 8, color: 0xfef08a },
+                { name: 'traveler1', count: 8, color: 0xffffff },
+                { name: 'traveler2', count: 8, color: 0xffffff },
+                { name: 'sw2ToLamp', count: 8, color: 0xfef08a },
+                { name: 'neutral', count: 14, color: 0x93c5fd }
+            ];
+
+            segments.forEach(seg => {
+                const mat = new THREE.MeshBasicMaterial({ color: seg.color });
+                for (let i = 0; i < seg.count; i++) {
+                    const mesh = new THREE.Mesh(particleGeo, mat);
+                    mesh.visible = false;
+                    scene.add(mesh);
+                    electronParticles.push({
+                        mesh: mesh,
+                        segment: seg.name,
+                        t: i / seg.count,
+                        speed: 0.35
+                    });
+                }
+            });
+        }
+
+        function updateElectronParticles(delta) {
+            const lit = isLampLit();
+
+            electronParticles.forEach(p => {
+                if (!circuitState.showFlow || !lit) {
+                    p.mesh.visible = false;
+                    return;
+                }
+
+                // Kiểm tra đoạn dây nào đang có dòng điện chạy qua
+                let isActiveSegment = false;
+                if (p.segment === 'phaseIn' || p.segment === 'phaseToSw1' || p.segment === 'sw2ToLamp' || p.segment === 'neutral') {
+                    isActiveSegment = true;
+                } else if (p.segment === 'traveler1' && circuitState.sw1Pos === 1 && circuitState.sw2Pos === 1) {
+                    isActiveSegment = true;
+                } else if (p.segment === 'traveler2' && circuitState.sw1Pos === 2 && circuitState.sw2Pos === 2) {
+                    isActiveSegment = true;
+                }
+
+                if (isActiveSegment && wireCurves[p.segment]) {
+                    p.mesh.visible = true;
+                    p.t = (p.t + delta * p.speed) % 1;
+                    const pos = wireCurves[p.segment].getPointAt(p.t);
+                    p.mesh.position.copy(pos);
+                } else {
+                    p.mesh.visible = false;
+                }
+            });
+        }
+
+        // ==========================================
+        // 10. CẬP NHẬT TRẠNG THÁI 3D & GIAO DIỆN UI
+        // ==========================================
+        function toggleMCB() {
+            circuitState.mcbOn = !circuitState.mcbOn;
+            updateCircuitVisuals();
+        }
+
+        function toggleSwitch(id) {
+            if (id === 1) {
+                circuitState.sw1Pos = circuitState.sw1Pos === 1 ? 2 : 1;
+            } else if (id === 2) {
+                circuitState.sw2Pos = circuitState.sw2Pos === 1 ? 2 : 1;
+            }
+            updateCircuitVisuals();
+        }
+
+        function toggleElectronFlow() {
+            circuitState.showFlow = document.getElementById('flow-toggle').checked;
+        }
+
+        function updateCircuitVisuals() {
+            const lit = isLampLit();
+
+            // 1. Cập nhật góc xoay cần gạt Aptomat 3D
+            if (mcbLeverPivot) {
+                mcbLeverPivot.rotation.x = circuitState.mcbOn ? -0.42 : 0.48;
+                mcbStatusIndicator.material.color.setHex(circuitState.mcbOn ? 0xef4444 : 0x22c55e); // Đỏ = ON (theo chuẩn công nghiệp IEC), Xanh = OFF
+            }
+
+            // 2. Cập nhật góc xoay phím bấm & thanh đồng tiếp điểm Công tắc 3 cực #1
+            if (sw1RockerPivot && sw1BladeMesh) {
+                sw1RockerPivot.rotation.x = circuitState.sw1Pos === 1 ? -0.18 : 0.18;
+                // Góc thanh đồng hướng tới cực 1 (-Z) hoặc cực 2 (+Z)
+                sw1BladeMesh.rotation.y = circuitState.sw1Pos === 1 ? 0.56 : -0.56;
+            }
+
+            // 3. Cập nhật góc xoay phím bấm & thanh đồng tiếp điểm Công tắc 3 cực #2
+            if (sw2RockerPivot && sw2BladeMesh) {
+                sw2RockerPivot.rotation.x = circuitState.sw2Pos === 1 ? -0.18 : 0.18;
+                sw2BladeMesh.rotation.y = circuitState.sw2Pos === 1 ? 0.56 : -0.56;
+            }
+
+            // 4. Cập nhật ánh sáng Bóng đèn LED 3D
+            if (bulbGlassMat && bulbPointLight && bulbGlowSprite) {
+                if (lit) {
+                    bulbGlassMat.emissive.setHex(0xfef08a);
+                    bulbGlassMat.emissiveIntensity = 1.8;
+                    bulbPointLight.intensity = 2.6;
+                    bulbGlowSprite.visible = true;
+                } else {
+                    bulbGlassMat.emissive.setHex(0x000000);
+                    bulbGlassMat.emissiveIntensity = 0;
+                    bulbPointLight.intensity = 0;
+                    bulbGlowSprite.visible = false;
+                }
+            }
+
+            // 5. Cập nhật Bảng điều khiển UI
+            const mcbBadge = document.getElementById('mcb-badge');
+            if (circuitState.mcbOn) {
+                mcbBadge.textContent = 'ĐÓNG (ON)';
+                mcbBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+            } else {
+                mcbBadge.textContent = 'NGẮT (OFF)';
+                mcbBadge.className = 'px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/20 text-rose-400 border border-rose-500/30';
+            }
+
+            const sw1Badge = document.getElementById('sw1-badge');
+            sw1Badge.textContent = circuitState.sw1Pos === 1 ? 'COM → Cực 1' : 'COM → Cực 2';
+
+            const sw2Badge = document.getElementById('sw2-badge');
+            sw2Badge.textContent = circuitState.sw2Pos === 1 ? 'COM → Cực 1' : 'COM → Cực 2';
+
+            // Thẻ trạng thái đèn tổng
+            const statusCard = document.getElementById('lamp-status-card');
+            const statusText = document.getElementById('lamp-status-text');
+            const iconBg = document.getElementById('lamp-icon-bg');
+            const explanation = document.getElementById('circuit-explanation');
+            const statusDot = document.getElementById('status-dot');
+            const statusPing = document.getElementById('status-ping');
+
+            if (lit) {
+                statusCard.className = 'rounded-xl p-3 mb-4 border transition-all duration-300 bg-amber-500/15 border-amber-500/40';
+                statusText.innerHTML = '<span>ĐANG SÁNG (ON)</span>';
+                statusText.className = 'text-lg font-bold text-amber-400 flex items-center gap-2 mt-0.5';
+                iconBg.className = 'w-10 h-10 rounded-xl bg-amber-400/25 flex items-center justify-center text-amber-300 shadow-inner';
+                statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-emerald-500';
+                statusPing.classList.remove('hidden');
+
+                const wireName = circuitState.sw1Pos === 1 ? 'Dây liên lạc 1 (Vàng)' : 'Dây liên lạc 2 (Cam)';
+                const posNum = circuitState.sw1Pos;
+                explanation.textContent = `Mạch kín: Pha L → MCB → CT1 (COM-${posNum}) → ${wireName} → CT2 (${posNum}-COM) → Đèn → Trung tính N.`;
+            } else {
+                statusCard.className = 'rounded-xl p-3 mb-4 border transition-all duration-300 bg-slate-800/70 border-slate-700';
+                statusText.innerHTML = '<span>ĐANG TẮT (OFF)</span>';
+                statusText.className = 'text-lg font-bold text-slate-400 flex items-center gap-2 mt-0.5';
+                iconBg.className = 'w-10 h-10 rounded-xl bg-slate-700/50 flex items-center justify-center text-slate-500';
+                statusDot.className = 'relative inline-flex rounded-full h-3 w-3 bg-slate-500';
+                statusPing.classList.add('hidden');
+
+                if (!circuitState.mcbOn) {
+                    explanation.textContent = 'Mạch hở tại Aptomat (MCB đang ngắt). Toàn bộ nhánh đèn sân trước được cách ly an toàn.';
+                } else {
+                    explanation.textContent = `Mạch hở giữa 2 công tắc: CT1 nối Cực ${circuitState.sw1Pos} nhưng CT2 nối Cực ${circuitState.sw2Pos}, dòng điện không thể tới đèn.`;
+                }
+            }
+        }
+
+        // ==========================================
+        // 11. TƯƠNG TÁC RAYCASTING & GÓC NHÌN CAMERA
+        // ==========================================
+        let pointerDownPos = { x: 0, y: 0 };
+
+        function onPointerDown(event) {
+            pointerDownPos = { x: event.clientX, y: event.clientY };
+        }
+
+        function onPointerMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            const tooltip = document.getElementById('hover-tooltip');
+            const container = document.getElementById('canvas-container');
+
+            if (intersects.length > 0) {
+                container.style.cursor = 'pointer';
+                const obj = intersects[0].object;
+                tooltip.textContent = obj.userData.name;
+                tooltip.style.left = (event.clientX + 14) + 'px';
+                tooltip.style.top = (event.clientY + 14) + 'px';
+                tooltip.classList.remove('hidden');
+            } else {
+                container.style.cursor = 'grab';
+                tooltip.classList.add('hidden');
+            }
+        }
+
+        // Xử lý click gọn (tránh kích hoạt khi người dùng đang kéo xoay camera)
+        window.addEventListener('pointerup', (event) => {
+            const dist = Math.hypot(event.clientX - pointerDownPos.x, event.clientY - pointerDownPos.y);
+            if (dist > 6) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            if (intersects.length > 0) {
+                const data = intersects[0].object.userData;
+                if (data.type === 'mcb') {
+                    toggleMCB();
+                } else if (data.type === 'switch') {
+                    toggleSwitch(data.id);
+                }
+            }
+        });
+
+        function setCameraPreset(preset) {
+            document.querySelectorAll('.cam-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('hover:bg-slate-800', 'text-slate-300');
+            });
+            const activeBtn = document.getElementById('cam-' + preset);
+            if (activeBtn) {
+                activeBtn.classList.remove('hover:bg-slate-800', 'text-slate-300');
+                activeBtn.classList.add('bg-blue-600', 'text-white');
+            }
+
+            if (preset === 'overview') {
+                targetCamPos.set(0, 11.5, 11.5);
+                targetLookAt.set(0, 0.5, 0);
+            } else if (preset === 'indoor') {
+                targetCamPos.set(-3.8, 6.2, 6.8);
+                targetLookAt.set(-3.6, 0.6, 0);
+            } else if (preset === 'outdoor') {
+                targetCamPos.set(3.8, 6.5, 7.2);
+                targetLookAt.set(3.6, 1.0, -0.2);
+            } else if (preset === 'top') {
+                targetCamPos.set(0, 15.5, 0.1);
+                targetLookAt.set(0, 0.4, 0);
+            }
+            isCameraAnimating = true;
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('control-sidebar');
+            sidebar.classList.toggle('translate-x-[120%]');
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // ==========================================
+        // 12. VÒNG LẶP RENDER CHÍNH (ANIMATION LOOP)
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            // Chuyển động mượt mà khi chọn góc nhìn camera nhanh
+            if (isCameraAnimating) {
+                camera.position.lerp(targetCamPos, 0.08);
+                controls.target.lerp(targetLookAt, 0.08);
+                if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                    isCameraAnimating = false;
+                }
+            }
+
+            // Cập nhật hiệu ứng hạt dòng điện
+            updateElectronParticles(delta);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            init();
+        };
+    </script>
+</body>
+</html>
